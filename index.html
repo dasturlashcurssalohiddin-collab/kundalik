@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kundalikchi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+<!-- Firebase (compat versiyasi — bitta HTML faylda script tag orqali ishlatish uchun) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+
+<style>
+:root{
+  --bg:#14171f; --surface:#1b1f29; --paper:#f2ead9; --paper-text:#241f16;
+  --line:#2b303d; --text:#eceef3; --text-dim:#9096a6;
+  --primary:#5271ff; --primary-dim:#3b56cc; --danger:#e2584b; --success:#43b883; --ring:#ffb648;
+  --font-display:'Fraunces',Georgia,serif; --font-body:'Inter',system-ui,sans-serif; --font-mono:'IBM Plex Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--font-body);min-height:100%}
+body{background-image:radial-gradient(ellipse 700px 400px at 15% 0%, rgba(82,113,255,.12), transparent 60%)}
+button{font-family:inherit;cursor:pointer}
+input,select{font-family:inherit}
+.hidden{display:none !important}
+
+/* shell */
+.shell{max-width:720px;margin:0 auto;padding:26px 18px 60px}
+.header{margin-bottom:18px}
+.brand{font-family:var(--font-display);font-weight:600;font-size:24px}
+.brand span{color:var(--primary)}
+.tagline{font-size:12px;color:var(--text-dim);font-family:var(--font-mono);margin-top:2px}
+.main-nav{display:flex;gap:6px;margin-bottom:22px;border-bottom:1px solid var(--line)}
+.main-tab{background:none;border:none;color:var(--text-dim);padding:10px 4px;margin-right:18px;font-size:14px;border-bottom:2px solid transparent}
+.main-tab.active{color:var(--text);border-color:var(--primary)}
+
+/* auth */
+.auth-shell{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.auth-card{width:100%;max-width:340px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px 24px}
+.auth-brand{font-family:var(--font-display);font-size:24px;margin-bottom:4px}
+.auth-sub{color:var(--text-dim);font-size:13px;margin-bottom:20px}
+.auth-form{display:flex;flex-direction:column;gap:10px}
+.auth-form input{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 13px;color:var(--text);font-size:14px;outline:none}
+.auth-form input:focus{border-color:var(--primary-dim)}
+.auth-form button{background:var(--primary);border:none;border-radius:8px;padding:12px;color:#fff;font-weight:600;font-size:14px;margin-top:4px}
+.auth-error{color:var(--danger);font-size:12.5px;min-height:16px}
+.auth-switch{background:none;border:none;color:var(--text-dim);font-size:12.5px;margin-top:16px;text-decoration:underline;width:100%;text-align:center}
+
+/* task form */
+.task-form{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:24px;display:flex;flex-direction:column;gap:10px}
+.task-form input,.task-form select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 12px;color:var(--text);font-size:14px;outline:none}
+.tf-row{display:flex;gap:10px}
+.tf-time,.tf-sound{flex:1}
+.tf-upload{flex:1;border:1px dashed var(--line);border-radius:8px;padding:10px 12px;font-size:13px;color:var(--text-dim);text-align:center}
+.tf-submit{background:var(--primary);color:#fff;border:none;border-radius:8px;padding:0 22px;font-weight:600;font-size:14px}
+
+/* status tabs + notes */
+.status-tabs{display:flex;gap:8px;margin-bottom:16px}
+.status-tab{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 8px;color:var(--text-dim);font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px}
+.status-tab .count{font-family:var(--font-mono);font-size:11px;opacity:.75}
+.status-tab.active{color:var(--text);border-color:var(--primary-dim)}
+.status-tab[data-status="kutilyapti"].active{border-color:var(--primary)}
+.status-tab[data-status="bajarildi"].active{border-color:var(--success)}
+.status-tab[data-status="qilinmadi"].active{border-color:var(--danger)}
+.note-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.board-empty{color:var(--text-dim);font-size:13px;padding:30px 0;text-align:center;grid-column:1/-1}
+.note{background:var(--paper);color:var(--paper-text);border-radius:4px;padding:16px 14px 12px;box-shadow:0 8px 18px rgba(0,0,0,.28),0 1px 0 rgba(255,255,255,.4) inset;transform:rotate(-.6deg);position:relative}
+.note:nth-child(even){transform:rotate(.5deg)}
+.note::before{content:"";position:absolute;top:-6px;left:50%;transform:translateX(-50%);width:10px;height:10px;border-radius:50%;background:var(--primary)}
+.note[data-status="bajarildi"]::before{background:var(--success)}
+.note[data-status="qilinmadi"]::before{background:var(--danger)}
+.note-text{font-family:var(--font-display);font-size:15px;line-height:1.4;margin-bottom:12px}
+.note-meta{display:flex;align-items:center;justify-content:space-between;font-family:var(--font-mono);font-size:11px;opacity:.72}
+.note-delete{background:none;border:none;color:inherit;text-decoration:underline;font-size:11px;padding:0}
+
+/* alarm overlay */
+.alarm-overlay{position:fixed;inset:0;background:rgba(10,12,18,.94);display:flex;align-items:center;justify-content:center;z-index:50}
+.alarm-ring{position:absolute;width:320px;height:320px;border-radius:50%;border:2px solid var(--ring);animation:pulse 1.6s ease-out infinite}
+@keyframes pulse{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.6);opacity:0}}
+.alarm-card{position:relative;background:var(--surface);border:1px solid var(--ring);border-radius:18px;padding:32px 28px;max-width:320px;text-align:center}
+.alarm-eyebrow{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ring);margin-bottom:10px}
+.alarm-text{font-family:var(--font-display);font-size:22px;margin-bottom:24px}
+.alarm-actions{display:flex;gap:10px}
+.alarm-done,.alarm-missed{flex:1;border:none;border-radius:10px;padding:13px 0;font-weight:600;font-size:14px}
+.alarm-done{background:var(--success);color:#06251a}
+.alarm-missed{background:var(--surface);border:1px solid var(--danger);color:var(--danger)}
+
+/* settings */
+.settings{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid var(--line)}
+.settings-label{font-size:14px;margin-bottom:4px}
+.settings-hint{font-size:12px;color:var(--text-dim);max-width:320px}
+.switch{width:46px;height:26px;border-radius:13px;background:var(--line);border:none;position:relative;flex-shrink:0}
+.switch .knob{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--text);transition:transform .15s ease}
+.switch.on{background:var(--primary)}
+.switch.on .knob{transform:translateX(20px)}
+.logout{background:none;border:1px solid var(--danger);color:var(--danger);border-radius:8px;padding:10px 18px;font-size:13px}
+
+/* history */
+.history{display:flex;flex-direction:column;gap:10px}
+.history-row{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.history-row.deleted{opacity:.55}
+.history-text{font-size:14px;margin-bottom:8px}
+.history-meta{display:flex;gap:8px;align-items:center;font-family:var(--font-mono);font-size:11px;color:var(--text-dim)}
+.badge{padding:2px 8px;border-radius:999px;font-size:10px}
+.badge-kutilyapti{background:rgba(82,113,255,.16);color:var(--primary)}
+.badge-bajarildi{background:rgba(67,184,131,.16);color:var(--success)}
+.badge-qilinmadi{background:rgba(226,88,75,.16);color:var(--danger)}
+.badge-deleted{background:rgba(255,255,255,.08);color:var(--text-dim)}
+
+.loading-screen{color:var(--text-dim);text-align:center;padding:80px 20px;font-family:var(--font-mono);font-size:13px}
+@media(max-width:480px){.note-board{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+
+<!-- ============ SOZLASH: Firebase config ============ -->
+<script>
+// Firebase konsolidan (console.firebase.google.com -> Project settings -> Your apps)
+// olgan konfiguratsiyani shu yerga qo'ying.
+const firebaseConfig = {
+  apiKey: "BU_YERGA_API_KEY",
+  authDomain: "BU_YERGA_AUTH_DOMAIN",
+  projectId: "BU_YERGA_PROJECT_ID",
+  storageBucket: "BU_YERGA_STORAGE_BUCKET",
+  messagingSenderId: "BU_YERGA_SENDER_ID",
+  appId: "BU_YERGA_APP_ID"
+};
+</script>
+<!-- ==================================================== -->
+
+<div id="loadingScreen" class="loading-screen">Yuklanmoqda...</div>
+
+<!-- AUTH SCREEN -->
+<div id="authScreen" class="auth-shell hidden">
+  <div class="auth-card">
+    <div class="auth-brand">kundalikchi</div>
+    <div class="auth-sub" id="authSub">Hisobingizga kiring</div>
+    <form class="auth-form" id="authForm">
+      <input id="authName" placeholder="Ismingiz" class="hidden" />
+      <input id="authPhone" placeholder="Telefon raqam (+998...)" required />
+      <input id="authPassword" type="password" placeholder="Parol" required />
+      <div class="auth-error" id="authError"></div>
+      <button type="submit" id="authSubmit">Kirish</button>
+    </form>
+    <button class="auth-switch" id="authSwitch">Hisobingiz yo'qmi? Ro'yxatdan o'ting</button>
+  </div>
+</div>
+
+<!-- APP SCREEN -->
+<div id="appScreen" class="shell hidden">
+  <header class="header">
+    <div class="brand">kundalikchi<span>.</span></div>
+    <div class="tagline" id="welcomeText"></div>
+  </header>
+
+  <nav class="main-nav">
+    <button class="main-tab active" data-view="rejalar">Rejalar</button>
+    <button class="main-tab" data-view="tarix">Tarix</button>
+    <button class="main-tab" data-view="sozlamalar">Sozlamalar</button>
+  </nav>
+
+  <!-- REJALAR VIEW -->
+  <div id="viewRejalar">
+    <form class="task-form" id="taskForm">
+      <input id="taskText" placeholder="Nima qilmoqchisiz?" required />
+      <div class="tf-row">
+        <input id="taskTime" class="tf-time" type="datetime-local" required />
+        <select id="taskSound" class="tf-sound">
+          <option value="beep">Klassik signal</option>
+          <option value="chime" selected>Yumshoq jaranglash</option>
+          <option value="urgent">Shoshilinch signal</option>
+          <option value="custom">O'z musiqam</option>
+        </select>
+      </div>
+      <div class="tf-row">
+        <label class="tf-upload">
+          <span id="uploadLabel">Musiqa yuklash</span>
+          <input type="file" id="taskFile" accept="audio/*" hidden />
+        </label>
+        <button class="tf-submit" type="submit">Qo'shish</button>
+      </div>
+    </form>
+
+    <div class="status-tabs">
+      <button class="status-tab active" data-status="kutilyapti">Kutilyapti <span class="count" id="cnt-kutilyapti">0</span></button>
+      <button class="status-tab" data-status="bajarildi">Bajarildi <span class="count" id="cnt-bajarildi">0</span></button>
+      <button class="status-tab" data-status="qilinmadi">Qilinmadi <span class="count" id="cnt-qilinmadi">0</span></button>
+    </div>
+    <div class="note-board" id="noteBoard"></div>
+  </div>
+
+  <!-- TARIX VIEW -->
+  <div id="viewTarix" class="hidden">
+    <div class="history" id="historyList"></div>
+  </div>
+
+  <!-- SOZLAMALAR VIEW -->
+  <div id="viewSozlamalar" class="hidden">
+    <div class="settings">
+      <div class="settings-row">
+        <div>
+          <div class="settings-label">Qaltirash (vibratsiya)</div>
+          <div class="settings-hint">Ovoz eshitilmasa ham telefon qaltirab signal beradi (Android'da ishlaydi)</div>
+        </div>
+        <button class="switch on" id="vibrationSwitch"><span class="knob"></span></button>
+      </div>
+      <button class="logout" id="logoutBtn">Chiqish</button>
+    </div>
+  </div>
+</div>
+
+<!-- ALARM OVERLAY -->
+<div id="alarmOverlay" class="alarm-overlay hidden">
+  <div class="alarm-ring"></div>
+  <div class="alarm-card">
+    <div class="alarm-eyebrow">Vaqt keldi</div>
+    <div class="alarm-text" id="alarmText"></div>
+    <div class="alarm-actions">
+      <button class="alarm-done" id="alarmDoneBtn">Bajardim</button>
+      <button class="alarm-missed" id="alarmMissedBtn">Qilmadim</button>
+    </div>
+  </div>
+</div>
+
+<script>
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+function phoneToPseudoEmail(phone){
+  const digits = phone.replace(/\D/g,"");
+  return `u${digits}@kundalikchi.local`;
+}
+
+/* ---------------- SOUND ENGINE ---------------- */
+const CUSTOM_SOUND_KEY = "kundalikchi:custom-sound";
+function saveCustomSound(file){
+  return new Promise((resolve,reject)=>{
+    const reader = new FileReader();
+    reader.onload = ()=>{ localStorage.setItem(CUSTOM_SOUND_KEY, reader.result); resolve(); };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+function getCustomSound(){ return localStorage.getItem(CUSTOM_SOUND_KEY); }
+
+class AlarmPlayer{
+  constructor(){ this.ctx=null; this.audioEl=null; this.timeoutId=null; this.playing=false; }
+  play(soundId){
+    this.stop(); this.playing = true;
+    if(soundId === "custom"){
+      const src = getCustomSound();
+      if(!src){ this.play("chime"); return; }
+      const el = new Audio(src); el.loop = true; el.play().catch(()=>{});
+      this.audioEl = el; return;
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    this.ctx = new AudioCtx();
+    const pattern = this.patternFor(soundId);
+    const tick = ()=>{
+      if(!this.playing || !this.ctx) return;
+      this.beep(pattern.freq, pattern.duration);
+      this.timeoutId = setTimeout(tick, pattern.gap);
+    };
+    tick();
+  }
+  patternFor(id){
+    if(id==="beep") return {freq:880,duration:180,gap:700};
+    if(id==="urgent") return {freq:1200,duration:120,gap:220};
+    return {freq:660,duration:400,gap:900};
+  }
+  beep(freq,durationMs){
+    if(!this.ctx) return;
+    const osc=this.ctx.createOscillator(), gain=this.ctx.createGain();
+    osc.type="sine"; osc.frequency.value=freq;
+    gain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.25, this.ctx.currentTime+0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime+durationMs/1000);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(); osc.stop(this.ctx.currentTime+durationMs/1000);
+  }
+  stop(){
+    this.playing=false;
+    if(this.timeoutId){ clearTimeout(this.timeoutId); this.timeoutId=null; }
+    if(this.ctx){ this.ctx.close().catch(()=>{}); this.ctx=null; }
+    if(this.audioEl){ this.audioEl.pause(); this.audioEl=null; }
+  }
+}
+const alarmPlayer = new AlarmPlayer();
+
+/* ---------------- STATE ---------------- */
+let currentUser = null;
+let tasks = [];
+let unsubscribeTasks = null;
+let activeStatusTab = "kutilyapti";
+let ringingTask = null;
+let vibrateInterval = null;
+const alertedIds = new Set();
+const graceTimers = new Map();
+const GRACE_MS = 2*60*1000;
+
+function getVibrationEnabled(){
+  const v = localStorage.getItem("kundalikchi:vibration");
+  return v === null ? true : v === "1";
+}
+function setVibrationEnabled(on){ localStorage.setItem("kundalikchi:vibration", on?"1":"0"); }
+
+/* ---------------- AUTH ---------------- */
+let authMode = "login";
+const authForm = document.getElementById("authForm");
+const authName = document.getElementById("authName");
+const authPhone = document.getElementById("authPhone");
+const authPassword = document.getElementById("authPassword");
+const authError = document.getElementById("authError");
+const authSub = document.getElementById("authSub");
+const authSubmit = document.getElementById("authSubmit");
+const authSwitch = document.getElementById("authSwitch");
+
+authSwitch.addEventListener("click", ()=>{
+  authMode = authMode === "login" ? "register" : "login";
+  authName.classList.toggle("hidden", authMode !== "register");
+  authSub.textContent = authMode === "login" ? "Hisobingizga kiring" : "Yangi hisob yarating";
+  authSubmit.textContent = authMode === "login" ? "Kirish" : "Ro'yxatdan o'tish";
+  authSwitch.textContent = authMode === "login" ? "Hisobingiz yo'qmi? Ro'yxatdan o'ting" : "Hisobingiz bormi? Kiring";
+  authError.textContent = "";
+});
+
+function readableError(code){
+  if(!code) return "Xatolik yuz berdi";
+  if(code.includes("email-already-in-use")) return "Bu telefon raqam bilan hisob allaqachon mavjud";
+  if(code.includes("wrong-password") || code.includes("invalid-credential")) return "Telefon raqam yoki parol noto'g'ri";
+  if(code.includes("user-not-found")) return "Bunday hisob topilmadi";
+  if(code.includes("weak-password")) return "Parol juda oddiy, kuchliroq parol tanlang";
+  return code;
+}
+
+authForm.addEventListener("submit", async (e)=>{
+  e.preventDefault();
+  authError.textContent = "";
+  const phone = authPhone.value.trim();
+  const password = authPassword.value;
+  const email = phoneToPseudoEmail(phone);
+  try{
+    if(authMode === "register"){
+      if(password.length < 6) throw {message:"Parol kamida 6 belgidan iborat bo'lishi kerak"};
+      const cred = await auth.createUserWithEmailAndPassword(email, password);
+      const name = authName.value.trim();
+      await cred.user.updateProfile({displayName: name});
+      await db.collection("users").doc(cred.user.uid).set({name, phone, createdAt: Date.now()});
+    } else {
+      await auth.signInWithEmailAndPassword(email, password);
+    }
+  }catch(err){
+    authError.textContent = readableError(err.code || err.message);
+  }
+});
+
+document.getElementById("logoutBtn").addEventListener("click", ()=> auth.signOut());
+
+auth.onAuthStateChanged((user)=>{
+  currentUser = user;
+  document.getElementById("loadingScreen").classList.add("hidden");
+  if(user){
+    document.getElementById("authScreen").classList.add("hidden");
+    document.getElementById("appScreen").classList.remove("hidden");
+    document.getElementById("welcomeText").textContent = "salom, " + (user.displayName || "do'st");
+    subscribeTasks(user.uid);
+  } else {
+    document.getElementById("appScreen").classList.add("hidden");
+    document.getElementById("authScreen").classList.remove("hidden");
+    if(unsubscribeTasks) unsubscribeTasks();
+    tasks = [];
+  }
+});
+
+/* ---------------- TASKS (Firestore) ---------------- */
+function subscribeTasks(uid){
+  if(unsubscribeTasks) unsubscribeTasks();
+  unsubscribeTasks = db.collection("users").doc(uid).collection("tasks")
+    .orderBy("createdAt","desc")
+    .onSnapshot((snap)=>{
+      tasks = snap.docs.map(d => ({id:d.id, ...d.data()}));
+      renderNoteBoard();
+      renderHistory();
+    });
+}
+
+async function addTask(text, dueAt, soundId){
+  await db.collection("users").doc(currentUser.uid).collection("tasks").add({
+    text, dueAt, soundId, status:"kutilyapti",
+    createdAt: Date.now(), updatedAt: Date.now(), deleted:false
+  });
+}
+async function softDeleteTask(taskId){
+  await db.collection("users").doc(currentUser.uid).collection("tasks").doc(taskId)
+    .update({deleted:true, updatedAt: Date.now()});
+}
+async function setTaskStatus(taskId, status){
+  await db.collection("users").doc(currentUser.uid).collection("tasks").doc(taskId)
+    .update({status, updatedAt: Date.now()});
+}
+
+/* ---------------- TASK FORM ---------------- */
+let pendingCustomName = null;
+document.getElementById("taskFile").addEventListener("change", async (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  await saveCustomSound(file);
+  pendingCustomName = file.name;
+  document.getElementById("uploadLabel").textContent = "O'z musiqam: " + file.name;
+  document.getElementById("taskSound").value = "custom";
+});
+
+document.getElementById("taskForm").addEventListener("submit", async (e)=>{
+  e.preventDefault();
+  const text = document.getElementById("taskText").value.trim();
+  const when = document.getElementById("taskTime").value;
+  const soundId = document.getElementById("taskSound").value;
+  if(!text || !when) return;
+  const dueAt = new Date(when).getTime();
+  await addTask(text, dueAt, soundId);
+  document.getElementById("taskText").value = "";
+  document.getElementById("taskTime").value = "";
+});
+
+/* ---------------- STATUS TABS + NOTE BOARD ---------------- */
+document.querySelectorAll(".status-tab").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    activeStatusTab = btn.dataset.status;
+    document.querySelectorAll(".status-tab").forEach(b=>b.classList.toggle("active", b===btn));
+    renderNoteBoard();
+  });
+});
+
+function formatTime(ts){
+  return new Date(ts).toLocaleString("uz-UZ",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+}
+
+function renderNoteBoard(){
+  ["kutilyapti","bajarildi","qilinmadi"].forEach(s=>{
+    document.getElementById("cnt-"+s).textContent = tasks.filter(t=>!t.deleted && t.status===s).length;
+  });
+  const board = document.getElementById("noteBoard");
+  const visible = tasks.filter(t=>!t.deleted && t.status===activeStatusTab);
+  board.innerHTML = "";
+  if(visible.length===0){
+    board.innerHTML = '<div class="board-empty">Bu yerda hozircha bo\'sh.</div>';
+    return;
+  }
+  visible.forEach(t=>{
+    const div = document.createElement("div");
+    div.className = "note";
+    div.dataset.status = t.status;
+    div.innerHTML = `
+      <div class="note-text"></div>
+      <div class="note-meta">
+        <span>${formatTime(t.dueAt)}</span>
+        <button class="note-delete">O'chirish</button>
+      </div>`;
+    div.querySelector(".note-text").textContent = t.text;
+    div.querySelector(".note-delete").addEventListener("click", ()=> softDeleteTask(t.id));
+    board.appendChild(div);
+  });
+}
+
+/* ---------------- HISTORY ---------------- */
+const STATUS_LABEL = {kutilyapti:"Kutilyapti", bajarildi:"Bajarildi", qilinmadi:"Qilinmadi"};
+function renderHistory(){
+  const list = document.getElementById("historyList");
+  const sorted = [...tasks].sort((a,b)=>b.createdAt-a.createdAt);
+  list.innerHTML = "";
+  if(sorted.length===0){
+    list.innerHTML = '<div class="board-empty">Tarix bo\'sh.</div>';
+    return;
+  }
+  sorted.forEach(t=>{
+    const row = document.createElement("div");
+    row.className = "history-row" + (t.deleted ? " deleted" : "");
+    row.innerHTML = `
+      <div class="history-text"></div>
+      <div class="history-meta">
+        <span class="badge badge-${t.status}">${STATUS_LABEL[t.status]}</span>
+        ${t.deleted ? '<span class="badge badge-deleted">O\'chirilgan</span>' : ""}
+        <span class="history-time">${formatTime(t.dueAt)}</span>
+      </div>`;
+    row.querySelector(".history-text").textContent = t.text;
+    list.appendChild(row);
+  });
+}
+
+/* ---------------- NAV ---------------- */
+document.querySelectorAll(".main-tab").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    document.querySelectorAll(".main-tab").forEach(b=>b.classList.toggle("active", b===btn));
+    ["Rejalar","Tarix","Sozlamalar"].forEach(v=>{});
+    document.getElementById("viewRejalar").classList.toggle("hidden", btn.dataset.view!=="rejalar");
+    document.getElementById("viewTarix").classList.toggle("hidden", btn.dataset.view!=="tarix");
+    document.getElementById("viewSozlamalar").classList.toggle("hidden", btn.dataset.view!=="sozlamalar");
+  });
+});
+
+/* ---------------- SETTINGS ---------------- */
+const vibrationSwitch = document.getElementById("vibrationSwitch");
+vibrationSwitch.classList.toggle("on", getVibrationEnabled());
+vibrationSwitch.addEventListener("click", ()=>{
+  const next = !getVibrationEnabled();
+  setVibrationEnabled(next);
+  vibrationSwitch.classList.toggle("on", next);
+});
+
+/* ---------------- ALARM ENGINE ---------------- */
+const alarmOverlay = document.getElementById("alarmOverlay");
+const alarmText = document.getElementById("alarmText");
+
+function startRinging(task){
+  ringingTask = task;
+  alarmText.textContent = task.text;
+  alarmOverlay.classList.remove("hidden");
+  alarmPlayer.play(task.soundId || "chime");
+  if(getVibrationEnabled() && "vibrate" in navigator){
+    const pattern = [400,200];
+    navigator.vibrate(pattern);
+    vibrateInterval = setInterval(()=> navigator.vibrate(pattern), 1200);
+  }
+}
+function stopRinging(){
+  alarmPlayer.stop();
+  if(vibrateInterval){ clearInterval(vibrateInterval); vibrateInterval=null; navigator.vibrate && navigator.vibrate(0); }
+  alarmOverlay.classList.add("hidden");
+  ringingTask = null;
+}
+
+document.getElementById("alarmDoneBtn").addEventListener("click", async ()=>{
+  if(!ringingTask) return;
+  const id = ringingTask.id;
+  const t = graceTimers.get(id); if(t) clearTimeout(t); graceTimers.delete(id);
+  stopRinging();
+  await setTaskStatus(id, "bajarildi");
+});
+document.getElementById("alarmMissedBtn").addEventListener("click", async ()=>{
+  if(!ringingTask) return;
+  const id = ringingTask.id;
+  const t = graceTimers.get(id); if(t) clearTimeout(t); graceTimers.delete(id);
+  stopRinging();
+  await setTaskStatus(id, "qilinmadi");
+});
+
+setInterval(()=>{
+  const now = Date.now();
+  for(const task of tasks){
+    if(task.status !== "kutilyapti" || task.deleted) continue;
+    if(task.dueAt > now) continue;
+    if(alertedIds.has(task.id)) continue;
+    alertedIds.add(task.id);
+    startRinging(task);
+    const timer = setTimeout(async ()=>{
+      graceTimers.delete(task.id);
+      const current = tasks.find(x=>x.id===task.id);
+      if(current && current.status === "kutilyapti"){
+        if(ringingTask && ringingTask.id === task.id) stopRinging();
+        await setTaskStatus(task.id, "qilinmadi");
+      }
+    }, GRACE_MS);
+    graceTimers.set(task.id, timer);
+  }
+}, 1000);
+</script>
+</body>
+</html>
